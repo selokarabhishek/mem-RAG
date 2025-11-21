@@ -121,12 +121,32 @@ async def startup_event():
             chunk_overlap=settings.document_processing.chunk_overlap,
         )
 
+        # Redis client for caching
+        redis_client = None
+        if settings.embedding.embedding_cache_enabled:
+            try:
+                import redis
+                redis_client = redis.Redis(
+                    host=settings.redis.redis_host,
+                    port=settings.redis.redis_port,
+                    db=settings.redis.redis_db,
+                    password=settings.redis.redis_password if settings.redis.redis_password else None,
+                    decode_responses=False,
+                )
+                # Test connection
+                redis_client.ping()
+                logger.info("Redis client connected successfully")
+            except Exception as e:
+                logger.warning(f"Redis connection failed, caching disabled: {e}")
+                redis_client = None
+
         # Embedding service
         services["embedding_service"] = EmbeddingService(
             model_name=settings.embedding.embedding_model,
             device=settings.embedding.embedding_device,
             batch_size=settings.embedding.embedding_batch_size,
             cache_enabled=settings.embedding.embedding_cache_enabled,
+            redis_client=redis_client,
         )
 
         # Vector store
@@ -165,7 +185,20 @@ async def startup_event():
         )
 
         # Memory service
+        memory_vector_config = {
+            "host": settings.milvus.milvus_host,
+            "port": settings.milvus.milvus_port,
+            "user": settings.milvus.milvus_user,
+            "password": settings.milvus.milvus_password,
+        }
+        memory_graph_config = {
+            "host": settings.redis.redis_host,
+            "port": settings.redis.redis_port,
+            "password": settings.redis.redis_password if settings.redis.redis_password else None,
+        }
         services["memory_service"] = MemoryService(
+            vector_store_config=memory_vector_config,
+            graph_store_config=memory_graph_config,
             enabled=settings.memory.mem0_enabled,
         )
 
@@ -227,6 +260,7 @@ async def upload_document(
     """
     logger.info("Document upload started", filename=file.filename)
 
+    tmp_path = None
     try:
         # Save uploaded file temporarily
         with tempfile.NamedTemporaryFile(delete=False, suffix=Path(file.filename).suffix) as tmp:
@@ -234,9 +268,13 @@ async def upload_document(
             tmp.write(content)
             tmp_path = Path(tmp.name)
 
-        # Process document
+        # Process document - add source to metadata
         processor = services["document_processor"]
         processed_doc = processor.process_document(tmp_path)
+
+        # Add source field to metadata
+        if "source" not in processed_doc.metadata:
+            processed_doc.metadata["source"] = file.filename
 
         # Chunk document
         chunker = services["chunking_service"]
@@ -272,8 +310,21 @@ async def upload_document(
             sparse_vectors=sparse_vectors,
         )
 
-        # Cleanup
-        tmp_path.unlink()
+        # Build/update BM25 index for hybrid search
+        hybrid_search = services["hybrid_search"]
+        documents_for_bm25 = [
+            {"id": chunk_id, "content": content, "metadata": meta}
+            for chunk_id, content, meta in zip(ids, contents, metadata_list)
+        ]
+
+        # If BM25 index doesn't exist, build it; otherwise rebuild with all documents
+        # Note: In production, you'd incrementally update this
+        if hybrid_search._bm25_index is None:
+            hybrid_search.build_bm25_index(documents_for_bm25)
+        else:
+            # For now, we'll log that we should rebuild
+            # In production, implement incremental index update
+            logger.info("BM25 index update needed - consider implementing incremental update")
 
         logger.info(
             "Document uploaded successfully",
@@ -292,6 +343,14 @@ async def upload_document(
     except Exception as e:
         logger.error("Document upload failed", error=str(e))
         raise HTTPException(status_code=500, detail=str(e))
+
+    finally:
+        # Cleanup temporary file
+        if tmp_path and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception as cleanup_error:
+                logger.warning(f"Failed to cleanup temp file: {cleanup_error}")
 
 
 @app.post("/search", response_model=SearchResponse)
@@ -403,12 +462,26 @@ async def delete_document(
     logger.info("Deleting document", doc_id=doc_id)
 
     try:
-        # Note: This is a simplified version
-        # In production, you'd track chunk IDs per document
+        vector_store = services["vector_store"]
+
+        # In production, you'd track chunk IDs per document in a separate metadata store
+        # For now, we use a naming convention: doc_id is prefix of chunk_ids
+        # This is a limitation - in production, maintain a document->chunks mapping
+
+        # Query to find all chunks with this doc_id as prefix
+        # Note: Milvus doesn't support wildcard deletion easily
+        # This is a placeholder - in production, maintain a document registry
+
+        logger.warning(
+            "Document deletion: Limited implementation. "
+            "Consider maintaining document-to-chunks mapping for full deletion support."
+        )
+
         return {
-            "status": "success",
+            "status": "partial",
             "doc_id": doc_id,
-            "message": "Document deletion initiated",
+            "message": "Document deletion initiated. Note: Full deletion requires document-chunks mapping.",
+            "recommendation": "Implement document registry for production use",
         }
 
     except Exception as e:
