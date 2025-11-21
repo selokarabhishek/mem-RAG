@@ -31,6 +31,7 @@ A production-ready multimodal RAG (Retrieval-Augmented Generation) pipeline capa
 ### API & UI
 - **FastAPI backend**: RESTful API with OpenAPI docs
 - **Streamlit UI**: User-friendly chat and document upload interface
+- **🎤 Voice Input**: Speak your questions with automatic transcription (like ChatGPT)
 - **Docker support**: Complete infrastructure with docker-compose
 - **Monitoring**: Prometheus metrics ready
 
@@ -91,12 +92,21 @@ API docs (Swagger): http://localhost:8000/docs
 
 ### 5. Run the UI
 
+**Standard UI:**
 ```bash
-# In a new terminal
 streamlit run src/ui/streamlit_app.py --server.port 8501
 ```
 
+**Voice-Enabled UI (with microphone support):**
+```bash
+./scripts/start_voice_ui.sh
+# or manually:
+streamlit run src/ui/streamlit_voice_app.py --server.port 8501
+```
+
 UI will be available at: http://localhost:8501
+
+**🎤 Voice Mode**: Enable in sidebar to speak your questions instead of typing!
 
 ## 📚 Usage
 

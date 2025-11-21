@@ -23,6 +23,8 @@ from src.retrieval import MilvusVectorStore, HybridSearchService, RerankerServic
 from src.memory import MemoryService
 from src.api.vlm_service import VLMService
 from src.api.rag_pipeline import RAGPipeline
+from src.ingestion.media_processors import AudioProcessor
+from src.api.audio_endpoint import transcribe_audio_endpoint, TranscriptionResponse
 
 # Setup logging
 setup_logging(settings.app.log_level)
@@ -210,6 +212,13 @@ async def startup_event():
             max_tokens=settings.vlm.vlm_max_tokens,
             temperature=settings.vlm.vlm_temperature,
             api_key=settings.vlm.openai_api_key,
+        )
+
+        # Audio processor for voice input
+        services["audio_processor"] = AudioProcessor(
+            model_size=settings.media_processing.audio_model,
+            device=settings.media_processing.audio_device,
+            compute_type=settings.media_processing.audio_compute_type,
         )
 
         # RAG pipeline
@@ -442,6 +451,28 @@ async def chat(
     except Exception as e:
         logger.error("Chat failed", error=str(e))
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/transcribe", response_model=TranscriptionResponse)
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    api_key: bool = Depends(verify_api_key),
+):
+    """
+    Transcribe audio file to text for voice input.
+
+    Args:
+        file: Audio file (mp3, wav, m4a, webm, ogg, etc.)
+        api_key: API key validation
+
+    Returns:
+        Transcription response with text and metadata
+    """
+    return await transcribe_audio_endpoint(
+        file=file,
+        api_key=api_key,
+        audio_processor=services["audio_processor"],
+    )
 
 
 @app.delete("/documents/{doc_id}")
