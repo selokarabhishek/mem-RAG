@@ -1,0 +1,74 @@
+# Core Framework
+haystack-ai>=2.6.0
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+streamlit>=1.32.0
+python-multipart>=0.0.9
+
+# Document Processing
+docling>=1.0.0
+docling-core>=1.0.0
+python-magic>=0.4.27
+pypdf>=4.0.0
+Pillow>=10.2.0
+pytesseract>=0.3.10
+
+# Audio/Video Processing
+faster-whisper>=1.0.0
+opencv-python>=4.9.0
+ffmpeg-python>=0.2.0
+
+# Embeddings & Vector Search
+sentence-transformers>=2.5.1
+FlagEmbedding>=1.2.10  # BGE-M3
+pymilvus>=2.4.0
+rank-bm25>=0.2.2
+faiss-cpu>=1.8.0
+
+# Reranking
+transformers>=4.38.0
+torch>=2.2.0
+onnxruntime>=1.17.0
+
+# Memory
+mem0ai>=0.1.0
+redis>=5.0.0
+
+# LLM Integration
+openai>=1.12.0
+anthropic>=0.18.0
+cohere>=4.50.0
+vllm>=0.3.0  # For self-hosted VLM
+
+# Async & Task Queue
+celery>=5.3.6
+aiohttp>=3.9.3
+httpx>=0.27.0
+
+# Logging & Monitoring
+structlog>=24.1.0
+prometheus-client>=0.20.0
+python-json-logger>=2.0.7
+
+# Utils
+python-dotenv>=1.0.1
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+tenacity>=8.2.3
+tqdm>=4.66.0
+
+# Database
+sqlalchemy>=2.0.27
+alembic>=1.13.1
+
+# Testing
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+pytest-cov>=4.1.0
+httpx>=0.27.0  # For FastAPI testing
+
+# Development
+black>=24.2.0
+ruff>=0.2.0
+mypy>=1.8.0
+pre-commit>=3.6.0
